@@ -1,0 +1,117 @@
+{
+  "projectType": "general",
+  "projectName": "Starship",
+  "projectDescription": "A PC port of Star Fox 64 (SF64) built on libultraship, featuring high-resolution rendering, frame interpolation, modding support, and cross-platform play on Windows, Linux, macOS, and Nintendo Switch.",
+  "theme": "aspen",
+  "primaryColor": "#141cbc",
+  "lightColor": "#848cd4",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Getting Started",
+        "groups": [
+          {
+            "group": "Introduction",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Building from Source",
+            "pages": [
+              "building/windows",
+              "building/linux",
+              "building/macos",
+              "building/switch"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/controls",
+              "configuration/graphics",
+              "configuration/audio",
+              "configuration/cvars"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Modding",
+        "groups": [
+          {
+            "group": "Custom Assets",
+            "pages": [
+              "modding/overview",
+              "modding/asset-pipeline",
+              "modding/o2r-format"
+            ]
+          },
+          {
+            "group": "Event System",
+            "pages": [
+              "modding/event-system",
+              "modding/engine-events",
+              "modding/actor-events",
+              "modding/player-events"
+            ]
+          },
+          {
+            "group": "Engine API",
+            "pages": [
+              "modding/game-engine",
+              "modding/frame-interpolation",
+              "modding/resource-types"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "PC port of Star Fox 64 (SF64) using libultraship",
+    "Multi-platform support: Windows, Linux, macOS, Nintendo Switch",
+    "Frame interpolation up to any target framerate",
+    "Multiple graphics backends: DirectX 11, OpenGL, Metal",
+    "Custom asset modding via .o2r/.otr archive files",
+    "Event system for hooking into game logic (actors, HUD, player actions)",
+    "Widescreen and HUD aspect ratio support",
+    "CVar-driven configuration system",
+    "Voice language replacement (EU/JP voices with US ROM)",
+    "In-game enhancements menu powered by Dear ImGui"
+  ],
+  "publicApiSurface": [
+    "EventSystem::RegisterEvent()",
+    "EventSystem::RegisterListener(EventID, EventCallback, EventPriority)",
+    "EventSystem::UnregisterListener(EventID, ListenerID)",
+    "EventSystem::CallEvent(EventID, IEvent*)",
+    "DEFINE_EVENT macro",
+    "CALL_EVENT macro",
+    "CALL_CANCELLABLE_EVENT macro",
+    "REGISTER_LISTENER macro",
+    "GameEngine::Create()",
+    "GameEngine::Destroy()",
+    "GameEngine::RunCommands(Gfx*, mtx_replacements)",
+    "GameEngine::GetInterpolationFPS()",
+    "GameEngine::HasVersion(SF64Version)",
+    "GameEngine::GenAssetFile()",
+    "GameEngine_GetAspectRatio()",
+    "OTRGetCurrentWidth() / OTRGetCurrentHeight()",
+    "OTRGetDimensionFromLeftEdge() / OTRGetDimensionFromRightEdge()",
+    "FrameInterpolation_RecordOpenChild() / FrameInterpolation_RecordCloseChild()",
+    "FrameInterpolation_ShouldInterpolateFrame(bool)",
+    "CVarGetInteger() / CVarSetInteger()",
+    "CVarGetFloat() / CVarSetFloat()",
+    "CVarGetString() / CVarSetString()",
+    "PortEnhancements_Register() / PortEnhancements_Init() / PortEnhancements_Exit()",
+    "GameUI::SetupGuiElements() / GameUI::Destroy()",
+    "Notification::Emit()",
+    "EngineEvents: DisplayPreUpdateEvent, DisplayPostUpdateEvent, GamePreUpdateEvent, GamePostUpdateEvent, PlayUpdateEvent",
+    "PlayerEvents: PlayerPreUpdateEvent, PlayerPostUpdateEvent, PlayerActionBoostEvent, PlayerActionBrakeEvent, PlayerActionPreShootEvent, PlayerActionPostShootEvent",
+    "ObjectEvents: ObjectInitEvent, ObjectUpdateEvent, ObjectDrawPreSetupEvent, ObjectDestroyEvent",
+    "HUDEvents: DrawRadarHUDEvent, DrawBoostGaugeHUDEvent, DrawBombCounterHUDEvent, DrawGlobalHUDPreEvent, DrawGlobalHUDPostEvent",
+    "SF64 Resource Types: AnimData, ColPoly, Skeleton, Script, Hitbox, ObjectInit, Message, SoundFont, Sequence"
+  ]
+}

@@ -1,0 +1,164 @@
+---
+title: "Building Starship from Source on Windows via CMake"
+sidebarTitle: "Windows"
+description: "Set up Visual Studio 2022, install all prerequisites, and compile Starship for Windows step-by-step using CMake and the MSVC v143 toolset."
+---
+
+Building Starship on Windows requires Visual Studio 2022 with the C++ workload, CMake, and at least 8 GB of RAM. The steps below walk you through cloning the repository, generating asset archives, and producing a distributable ZIP.
+
+<Warning>
+  Machines with only 4 GB of RAM have seen compiler failures. **8 GB is the minimum recommended amount.**
+</Warning>
+
+## Prerequisites
+
+Install each of the following before proceeding:
+
+| Requirement | Notes |
+|---|---|
+| **RAM** | 8 GB minimum |
+| **Visual Studio 2022 Community** | Free edition is sufficient — select the **Desktop development with C++** workload during installation |
+| **Windows SDK 10.0.19041.0** | Included automatically when you select the C++ workload |
+| **MSVC v143 toolset** | Check **MSVC v143 – VS 2022 C++ x64/x86 build tools** in the VS Installer details panel |
+| **Python 3** | Install standalone from [python.org](https://www.python.org/) for best results |
+| **Git** | Install standalone from [git-scm.com](https://git-scm.com/) for best results |
+| **CMake** | Install via [cmake.org](https://cmake.org/) or [Chocolatey](https://chocolatey.org/) (`choco install cmake`) |
+
+<Note>
+  It is recommended that you install Python and Git as standalone applications rather than through the Visual Studio Installer — the VS Installer path has caused issues for some users in the past.
+</Note>
+
+### Visual Studio workload selection
+
+When running the VS 2022 installer, check **Desktop development with C++**. This automatically selects a compatible Windows SDK. Then, in the **Installation details** panel on the right, verify that the **MSVC v143 – VS 2022 C++ build tools** component is also checked (it usually is by default).
+
+---
+
+## Building Starship
+
+<Info>
+  You must clone the repository with `--recursive`, or run `git submodule update --init` after cloning, to pull in the **libultraship** submodule. The build will fail without it.
+</Info>
+
+Open **PowerShell** and follow these steps:
+
+<Steps>
+  <Step title="Clone the repository">
+    ```powershell
+    git clone https://github.com/HarbourMasters/starship.git --recursive
+    cd starship
+    ```
+
+    If you already cloned without `--recursive`, initialise submodules now:
+
+    ```powershell
+    git submodule update --init
+    ```
+  </Step>
+
+  <Step title="Configure CMake">
+    Generate the Visual Studio 2022 project files targeting the x64 architecture:
+
+    ```powershell
+    & 'C:\Program Files\CMake\bin\cmake.exe' -S . -B "build/x64" -G "Visual Studio 17 2022" -T v143 -A x64
+    ```
+
+    <Tip>
+      Add `-DCMAKE_BUILD_TYPE:STRING=Release` to this command if you intend to create a distributable package.
+    </Tip>
+  </Step>
+
+  <Step title="Generate sf64.o2r">
+    Extract game assets from your ROM to produce the `sf64.o2r` archive:
+
+    ```powershell
+    & 'C:\Program Files\CMake\bin\cmake.exe' --build .\build\x64 --target ExtractAssets
+    ```
+  </Step>
+
+  <Step title="Generate starship.o2r">
+    Package the port-specific assets into `starship.o2r`:
+
+    ```powershell
+    & 'C:\Program Files\CMake\bin\cmake.exe' --build .\build\x64 --target GeneratePortO2R
+    ```
+  </Step>
+
+  <Step title="Compile the project">
+    Build the final Starship executable:
+
+    ```powershell
+    & 'C:\Program Files\CMake\bin\cmake.exe' --build .\build\x64
+    ```
+
+    Add `--config Release` to the command above when packaging.
+
+    The compiled executable will be located inside `.\build\x64`.
+  </Step>
+</Steps>
+
+---
+
+## Development Workflows
+
+### Visual Studio
+
+If you prefer to work inside Visual Studio, generate the solution file with the same CMake command used in Step 2 and then open `build/x64/Starship.sln`:
+
+```powershell
+# Generates Starship.sln inside build/x64 for Visual Studio 2022
+& 'C:\Program Files\CMake\bin\cmake.exe' -S . -B "build/x64" -G "Visual Studio 17 2022" -T v143 -A x64
+```
+
+### Visual Studio Code
+
+Open the cloned repository folder directly in VS Code. The [CMake Tools extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cmake-tools) provides one-click build and debug support.
+
+<Note>
+  You can also substitute Ninja as the build system instead of MSVC for potentially better incremental build performance.
+</Note>
+
+---
+
+## Generating a Distributable
+
+After a successful build, package everything into a ZIP archive:
+
+```powershell
+cd "build/x64"
+& 'C:\Program Files\CMake\bin\cpack.exe' -G ZIP
+```
+
+---
+
+## Additional CMake Targets
+
+### Clean
+
+Remove all build artefacts and force a full rebuild on the next run:
+
+```powershell
+& 'C:\Program Files\CMake\bin\cmake.exe' --build build-cmake --target clean
+```
+
+---
+
+## CI Setup for Forks
+
+Starship's CI pipeline uses [GitHub Actions](https://github.com/features/actions). The **Extract Assets** step requires a self-hosted runner because it needs access to your ROM file.
+
+To configure this on your own fork:
+
+1. Go to **Settings → Actions → Runners** in your GitHub repository.
+2. Add a new self-hosted runner and assign it the **`asset-builder`** tag.
+3. Follow GitHub's documentation to [configure the runner as a service](https://docs.github.com/en/actions/hosting-your-own-runners/configuring-the-self-hosted-runner-application-as-a-service?platform=linux).
+
+<Warning>
+  On Windows runners you must allow unsigned scripts in PowerShell before the CI agent can execute build scripts. Open PowerShell **as Administrator** and run:
+
+  ```powershell
+  Set-ExecutionPolicy RemoteSigned
+  ```
+
+  You will also need **7-Zip** installed and available on `PATH` (e.g. via `choco install 7zip`).
+</Warning>

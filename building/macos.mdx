@@ -1,0 +1,136 @@
+---
+title: "Building Starship from Source on macOS Using CMake"
+sidebarTitle: "macOS"
+description: "Install Xcode command-line tools and Homebrew packages, then compile Starship for macOS 10.15 Catalina and later using CMake and Ninja."
+---
+
+Starship runs on macOS 10.15 Catalina and later. The build process uses CMake with the Ninja generator and requires Xcode command-line tools plus a handful of Homebrew packages. Install Ninja for the best possible build performance.
+
+<Info>
+  You must clone the repository with `--recursive`, or run `git submodule update --init` after cloning, to pull in the **libultraship** submodule. The build will fail without it.
+</Info>
+
+---
+
+## Prerequisites
+
+### Xcode Command-Line Tools
+
+You need either the full **Xcode** IDE or the lightweight **Xcode Command-Line Tools**. To install the command-line tools only, run:
+
+```bash
+xcode-select --install
+```
+
+### Homebrew Packages
+
+Install all required libraries via [Homebrew](https://brew.sh/):
+
+```bash
+brew install sdl2 libpng glew ninja cmake nlohmann-json tinyxml2 libzip vorbis-tools
+```
+
+<Tip>
+  **Install Ninja for maximum performance.** Ninja's incremental build model is significantly faster than the default Makefile generator, especially for large C++ projects like Starship.
+</Tip>
+
+---
+
+## Building Starship
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/HarbourMasters/starship.git
+    cd starship
+    git submodule update --init
+    ```
+  </Step>
+
+  <Step title="Configure CMake">
+    Generate a Ninja build tree in the `build-cmake` directory:
+
+    ```bash
+    cmake -H. -Bbuild-cmake -GNinja
+    ```
+
+    <Tip>
+      Add `-DCMAKE_BUILD_TYPE:STRING=Release` when preparing a distributable build.
+    </Tip>
+
+    The project targets **macOS 10.15 (Catalina)** as the minimum deployment version, set via `CMAKE_OSX_DEPLOYMENT_TARGET` in `CMakeLists.txt`.
+  </Step>
+
+  <Step title="Generate sf64.o2r">
+    Extract game assets from your ROM to produce the `sf64.o2r` archive:
+
+    ```bash
+    cmake --build build-cmake --target ExtractAssets
+    ```
+  </Step>
+
+  <Step title="Generate starship.o2r">
+    Package the port-specific assets into `starship.o2r`:
+
+    ```bash
+    cmake --build build-cmake --target GeneratePortO2R
+    ```
+  </Step>
+
+  <Step title="Compile the project">
+    Build the final Starship binary:
+
+    ```bash
+    cmake --build build-cmake
+    ```
+
+    Add `--config Release` when packaging. Once the build succeeds, launch the game directly:
+
+    ```bash
+    ./build-cmake/Starship
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  If you are using Visual Studio Code, the [CMake Tools extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cmake-tools) lets you configure, build, and debug with a single click.
+</Note>
+
+---
+
+## Generating a Distributable
+
+After a successful build, generate a macOS distributable package with:
+
+```bash
+cd build-cmake
+cpack
+```
+
+---
+
+## Additional CMake Targets
+
+### Clean
+
+Remove all build artefacts and force a full rebuild on the next run:
+
+```bash
+cmake --build build-cmake --target clean
+```
+
+---
+
+## CI Setup for Forks
+
+Starship's CI pipeline uses [GitHub Actions](https://github.com/features/actions). The **Extract Assets** step requires a self-hosted runner because it needs access to your ROM file.
+
+To configure this on your own fork:
+
+1. Go to **Settings → Actions → Runners** in your GitHub repository.
+2. Add a new self-hosted runner and assign it the **`asset-builder`** tag.
+3. Follow GitHub's documentation to [configure the runner as a service](https://docs.github.com/en/actions/hosting-your-own-runners/configuring-the-self-hosted-runner-application-as-a-service?platform=linux).
+
+<Tip>
+  For macOS runners, check `macports-deps.txt` in the repository root to see the full list of packages expected to be present on your CI machine.
+</Tip>

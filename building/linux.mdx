@@ -1,0 +1,204 @@
+---
+title: "Building Starship from Source on Linux Using CMake"
+sidebarTitle: "Linux"
+description: "Install distro-specific packages for Debian, Arch, Fedora, or openSUSE, then compile Starship for Linux using CMake, Ninja, and your preferred compiler."
+---
+
+Starship builds on all major Linux distributions using CMake and Ninja. Choose the package manager commands that match your distro below, then follow the common build steps to compile the project and optionally produce a distributable package.
+
+<Info>
+  You must clone the repository with `--recursive`, or run `git submodule update --init` after cloning, to pull in the **libultraship** submodule. The build will fail without it.
+</Info>
+
+---
+
+## Install Dependencies
+
+Select your distribution and preferred compiler:
+
+<Tabs>
+  <Tab title="Debian / Ubuntu">
+    <Tabs>
+      <Tab title="GCC">
+        ```bash
+        sudo apt-get install gcc g++ git cmake ninja-build lsb-release \
+          libsdl2-dev libpng-dev libsdl2-net-dev libzip-dev \
+          zipcmp zipmerge ziptool nlohmann-json3-dev libtinyxml2-dev \
+          libspdlog-dev libboost-dev libopengl-dev libogg-dev libvorbis-dev
+        ```
+      </Tab>
+      <Tab title="Clang">
+        ```bash
+        sudo apt-get install clang git cmake ninja-build lsb-release \
+          libsdl2-dev libpng-dev libsdl2-net-dev libzip-dev \
+          zipcmp zipmerge ziptool nlohmann-json3-dev libtinyxml2-dev \
+          libspdlog-dev libboost-dev libopengl-dev libogg-dev libvorbis-dev
+        ```
+      </Tab>
+    </Tabs>
+  </Tab>
+  <Tab title="Arch Linux">
+    <Tabs>
+      <Tab title="GCC">
+        ```bash
+        sudo pacman -S gcc git cmake ninja lsb-release sdl2 libpng libzip \
+          nlohmann-json tinyxml2 spdlog sdl2_net boost libogg libvorbis
+        ```
+      </Tab>
+      <Tab title="Clang">
+        ```bash
+        sudo pacman -S clang git cmake ninja lsb-release sdl2 libpng libzip \
+          nlohmann-json tinyxml2 spdlog sdl2_net boost libogg libvorbis
+        ```
+      </Tab>
+    </Tabs>
+  </Tab>
+  <Tab title="Fedora">
+    <Tabs>
+      <Tab title="GCC">
+        ```bash
+        sudo dnf install gcc gcc-c++ git cmake ninja-build lsb_release \
+          SDL2-devel libpng-devel libzip-devel libzip-tools \
+          nlohmann-json-devel tinyxml2-devel spdlog-devel boost-devel \
+          libogg-devel libvorbis-devel
+        ```
+      </Tab>
+      <Tab title="Clang">
+        ```bash
+        sudo dnf install clang git cmake ninja-build lsb_release \
+          SDL2-devel libpng-devel libzip-devel libzip-tools \
+          nlohmann-json-devel tinyxml2-devel spdlog-devel boost-devel \
+          libogg-devel libvorbis-devel
+        ```
+      </Tab>
+    </Tabs>
+  </Tab>
+  <Tab title="openSUSE">
+    <Tabs>
+      <Tab title="GCC">
+        ```bash
+        sudo zypper in gcc gcc-c++ git cmake ninja SDL2-devel libpng16-devel \
+          libzip-devel libzip-tools nlohmann_json-devel tinyxml2-devel \
+          spdlog-devel libogg-devel libvorbis-devel
+        ```
+      </Tab>
+      <Tab title="Clang">
+        ```bash
+        sudo zypper in clang libstdc++-devel git cmake ninja SDL2-devel \
+          libpng16-devel libzip-devel libzip-tools nlohmann_json-devel \
+          tinyxml2-devel spdlog-devel libogg-devel libvorbis-devel
+        ```
+      </Tab>
+    </Tabs>
+  </Tab>
+</Tabs>
+
+---
+
+## Building Starship
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/HarbourMasters/starship.git
+    cd starship
+    git submodule update --init
+    ```
+  </Step>
+
+  <Step title="Configure CMake">
+    Generate a Ninja build tree in the `build-cmake` directory:
+
+    ```bash
+    cmake -H. -Bbuild-cmake -GNinja
+    ```
+
+    **Optional flags:**
+
+    | Flag | When to use |
+    |---|---|
+    | `-DCMAKE_BUILD_TYPE:STRING=Release` | Add when creating a distributable package |
+    | `-DPython3_EXECUTABLE=$(which python3)` | Add if you manage Python with PyEnv or a non-standard installation |
+  </Step>
+
+  <Step title="Generate sf64.o2r">
+    Extract game assets from your ROM to produce the `sf64.o2r` archive:
+
+    ```bash
+    cmake --build build-cmake --target ExtractAssets
+    ```
+  </Step>
+
+  <Step title="Generate starship.o2r">
+    Package the port-specific assets into `starship.o2r`:
+
+    ```bash
+    cmake --build build-cmake --target GeneratePortO2R
+    ```
+  </Step>
+
+  <Step title="Compile the project">
+    Build the final Starship executable:
+
+    ```bash
+    cmake --build build-cmake
+    ```
+
+    Add `--config Release` when packaging. The compiled binary will be located inside `./build-cmake/`.
+  </Step>
+</Steps>
+
+<Note>
+  If you are using Visual Studio Code, the [CMake Tools extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cmake-tools) lets you configure, build, and debug with a single click.
+</Note>
+
+---
+
+## Generating a Distributable
+
+After a successful build, `cd` into the build directory and run `cpack` with your desired output format:
+
+<CodeGroup>
+  ```bash Debian Package (.deb)
+  cd build-cmake
+  cpack -G DEB
+  ```
+
+  ```bash ZIP Archive
+  cd build-cmake
+  cpack -G ZIP
+  ```
+
+  ```bash AppImage
+  cd build-cmake
+  cpack -G External
+  ```
+</CodeGroup>
+
+---
+
+## Additional CMake Targets
+
+### Clean
+
+Remove all build artefacts and force a full rebuild on the next run:
+
+```bash
+cmake --build build-cmake --target clean
+```
+
+---
+
+## CI Setup for Forks
+
+Starship's CI pipeline uses [GitHub Actions](https://github.com/features/actions). The **Extract Assets** step requires a self-hosted runner because it needs access to your ROM file.
+
+To configure this on your own fork:
+
+1. Go to **Settings → Actions → Runners** in your GitHub repository.
+2. Add a new self-hosted runner and assign it the **`asset-builder`** tag.
+3. Follow GitHub's documentation to [configure the runner as a service](https://docs.github.com/en/actions/hosting-your-own-runners/configuring-the-self-hosted-runner-application-as-a-service?platform=linux).
+
+<Tip>
+  For Linux runners, check `apt-deps.txt` in the repository root to see the full list of packages expected to be present on your CI machine.
+</Tip>

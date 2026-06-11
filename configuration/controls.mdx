@@ -1,0 +1,87 @@
+---
+title: "Starship PC Port: Controls & Input Remapping Guide"
+sidebarTitle: "Controls"
+description: "Configure Starship's keyboard layout and gamepad bindings, then use the in-game Input Editor to remap every N64 button to your preference."
+---
+
+Starship ships with a default keyboard layout that mirrors the original N64 controller and exposes a full in-game Input Editor — powered by [libultraship](https://github.com/Kenix3/libultraship/) — so every binding can be remapped to suit your playstyle without editing any files by hand.
+
+## Default Keyboard Layout
+
+The table below shows how each N64 button maps to the keyboard out of the box.
+
+| N64 Button | Keyboard Key |
+|---|---|
+| A | <kbd>X</kbd> |
+| B | <kbd>C</kbd> |
+| Z | <kbd>Z</kbd> |
+| Start | <kbd>Space</kbd> |
+| Analog stick | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> |
+| C buttons | Arrow keys |
+| D-Pad | <kbd>T</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> |
+
+<Note>
+  The keyboard layout is a starting point. All bindings — including analog stick directions and C buttons — can be remapped freely through the Input Editor.
+</Note>
+
+## Keyboard Shortcuts
+
+The following global shortcuts are active at all times, regardless of the current menu state.
+
+| Key | Action |
+|---|---|
+| <kbd>F1</kbd> | Toggle the menu bar |
+| <kbd>F4</kbd> | Reset the game to boot state |
+| <kbd>F11</kbd> | Toggle fullscreen |
+| <kbd>Tab</kbd> | Toggle alternate asset pack |
+
+## Controller Support
+
+Starship uses libultraship's SDL2-based controller input layer, which means any gamepad recognised by SDL2 — including Xbox, PlayStation, and Switch Pro controllers — works out of the box.
+
+The default SDL2 button mapping is:
+
+| N64 Button | SDL2 Gamepad Input |
+|---|---|
+| A | South button (A / Cross) |
+| B | West button (X / Square) |
+| Start | Start / Menu |
+| C-Left | Right trigger (axis) |
+| C-Down | Left trigger (axis) |
+| C-Up | Right stick up |
+| C-Right | Right stick right |
+| R | Right shoulder |
+| Z | Left shoulder |
+| D-Pad | D-Pad (all four directions) |
+
+<Tip>
+  If your controller is not auto-detected you can use the Input Editor to add custom SDL2 button and axis bindings manually.
+</Tip>
+
+## Remapping Inputs with the Input Editor
+
+The **Input Editor** window lets you remap every N64 button to any keyboard key, gamepad button, or analog axis.
+
+### Opening the Input Editor
+
+1. Press <kbd>F1</kbd> to show the menu bar.
+2. Navigate to **Settings → Controller**.
+3. Select **Controller Mapping** to open the Input Editor window.
+
+### Using the Input Editor
+
+- Each N64 button row shows the currently bound keyboard key or controller input.
+- Click the binding field for any button and press the desired key or move the desired axis to reassign it.
+- Bindings are saved automatically to `starship.cfg.json` and persist across sessions.
+
+### Controller Navigation
+
+When **Menubar Controller Navigation** is enabled (`gControlNav`), the D-pad navigates menu bar items, A selects, and X grabs focus on the menu bar.
+
+<Warning>
+  Menubar Controller Navigation disables in-game controller inputs while the menu bar is visible. Disable it if you need full controller access during gameplay.
+</Warning>
+
+### Invert Y Axis
+
+The **Invert Y Axis** option (`gInvertYAxis`) can be toggled from **Settings → Controller** to invert the vertical axis used for vehicle control.

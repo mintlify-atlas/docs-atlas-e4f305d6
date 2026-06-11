@@ -1,0 +1,85 @@
+---
+title: "Starship: Native PC Port of Star Fox 64 — Explained"
+sidebarTitle: "Introduction"
+description: "Open-source PC port of Star Fox 64 powered by libultraship, with widescreen, frame interpolation, and mod support on all major platforms."
+---
+
+Starship is an open-source, native PC port of Star Fox 64 (SF64) built on top of [libultraship](https://github.com/Kenix3/libultraship/), the same cross-platform engine powering ports such as Ship of Harkinian. It replaces the original N64 runtime with a modern engine layer, giving you higher framerates, widescreen rendering, multiple graphics backends, and a fully moddable asset pipeline — all while staying faithful to the original game.
+
+<Note>
+  Starship does **not** include any copyrighted game assets. You must supply your own legally obtained copy of Star Fox 64 (US 1.0 or US 1.1) to play. See the [Quickstart guide](/quickstart) for ROM verification steps.
+</Note>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Multi-Platform" icon="display">
+    Runs natively on **Windows**, **Linux**, **macOS**, and **Nintendo Switch**. Pre-built releases are available for every platform with no compilation required.
+  </Card>
+  <Card title="Multiple Graphics Backends" icon="paint-brush">
+    Choose between **DirectX 11** (Windows default), **OpenGL** (all platforms), and **Metal** (macOS default) from the in-game Settings menu.
+  </Card>
+  <Card title="Frame Interpolation" icon="film">
+    Smooth motion beyond the original 30 fps cap. Starship interpolates frames — including the starfield — to any target framerate you configure.
+  </Card>
+  <Card title="Widescreen Support" icon="expand">
+    Full widescreen rendering with extended level floors, an expanded starfield, and corrected HUD scaling across all aspect ratios.
+  </Card>
+  <Card title="Custom Asset Modding" icon="box-open">
+    Drop `.o2r` or `.otr` mod archives into the `mods` folder to replace textures, models, and other assets. Build your own packs with the [retro](https://github.com/HarbourMasters64/retro) tool.
+  </Card>
+  <Card title="CVar Configuration" icon="sliders">
+    Every enhancement and setting is exposed as a CVar persisted in `starship.cfg.json`, making it easy to script, share, or version-control your configuration.
+  </Card>
+  <Card title="Voice Language Replacement" icon="microphone">
+    Swap in voice audio from the **EU (Lylat Wars)** or **JP (Japanese)** releases by installing the replacement ROM assets via **Settings → Language**.
+  </Card>
+  <Card title="Event System" icon="bolt">
+    Built on libultraship's event-driven architecture, enabling hooks for custom logic and future mod tooling without patching game code directly.
+  </Card>
+</CardGroup>
+
+## Supported ROM Versions
+
+Starship requires a Star Fox 64 **US** ROM for base asset extraction. EU and JP ROMs are only supported for optional voice language replacement.
+
+| Version    | Format | SHA-1 Hash                               |
+|------------|--------|------------------------------------------|
+| US 1.0     | .z64   | `D8B1088520F7C5F81433292A9258C1184AFA1457` |
+| US 1.1 Rev A | .z64 | `09F0D105F476B00EFA5303A3EBC42E60A7753B7A` |
+
+<Note>
+  JP and EU ROMs cannot be used for base asset extraction — they are only supported for optional voice language replacement alongside a US ROM.
+</Note>
+
+## Graphics Backends
+
+| Backend     | Default On     | Platforms          |
+|-------------|----------------|--------------------|
+| DirectX 11  | Windows        | Windows only       |
+| OpenGL      | Linux          | Windows, Linux, macOS |
+| Metal       | macOS          | macOS only         |
+
+You can switch backends in **Settings → Graphics** inside the menubar. If you experience crashes, open `starship.cfg.json` and set `"Backend": { "id": 3, "Name": "OpenGL" }` to fall back to OpenGL.
+
+## Asset Modding
+
+Custom assets are distributed as `.o2r` or `.otr` archive files. To install a mod, place its archive in the `mods` folder next to your Starship executable. The game loads all archives in that folder on startup.
+
+To create your own asset packs:
+
+- **[retro](https://github.com/HarbourMasters64/retro)** — OTR and O2R generator for packing custom assets.
+- **[fast64](https://github.com/HarbourMasters/fast64)** — Blender plugin for 3D asset authoring (note: SF64 meshes are not yet fully supported).
+
+## Get Started
+
+Ready to play? The quickstart guide walks you through verifying your ROM, downloading a release build, and getting into the game in minutes.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Verify your ROM, download a release, and launch Starship on your platform.
+  </Card>
+  <Card title="GitHub Releases" icon="github" href="https://github.com/HarbourMasters/Starship/releases">
+    Download the latest stable release for Windows, Linux, macOS, or Switch.
+  </Card>
+</CardGroup>

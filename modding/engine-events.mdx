@@ -1,0 +1,224 @@
+---
+title: "Starship Engine Events: Game Loop and HUD Hook Ref"
+sidebarTitle: "Engine Events"
+description: "Reference for all Starship engine events — game loop, player update, and HUD draw hooks with field details, cancellation support, and code examples."
+---
+
+Engine events cover the core game loop and all built-in HUD draw calls. They are defined in `port/hooks/list/EngineEvent.h` and are the most commonly used hooks for frame-level mod logic and UI replacement.
+
+---
+
+## Game Loop Events
+
+These events fire at well-defined points in the engine's main update cycle. None carry extra fields beyond the base `IEvent`.
+
+| Event | When it fires | Cancellable |
+|---|---|---|
+| `DisplayPreUpdateEvent` | Before the display update begins | Yes |
+| `DisplayPostUpdateEvent` | After the display update completes | No |
+| `GamePreUpdateEvent` | Before game logic runs for the frame | Yes |
+| `GamePostUpdateEvent` | After game logic runs for the frame | No |
+| `PlayUpdateEvent` | During the play-state update tick | Yes |
+
+<Note>
+`PlayUpdateEvent` is cancellable and is used internally by the debug-pause feature. If your listener sets `cancelled = true`, the engine skips the remainder of the play-state update for that tick — effectively freezing gameplay.
+</Note>
+
+### Example — per-frame logic in `DisplayPostUpdateEvent`
+
+```c title="mymod.c"
+#include "port/hooks/list/EngineEvent.h"
+
+void OnDisplayUpdatePost(IEvent* event) {
+    // Runs every frame after the display update
+    if (CVarGetInteger("gMyModEnabled", 0) == 0) {
+        return;
+    }
+    MyMod_DoFrameWork();
+}
+
+void MyMod_Register() {
+    REGISTER_LISTENER(DisplayPostUpdateEvent, OnDisplayUpdatePost, EVENT_PRIORITY_NORMAL);
+}
+```
+
+### Example — pausing gameplay with `PlayUpdateEvent`
+
+```c title="pause_hook.c"
+#include "port/hooks/list/EngineEvent.h"
+
+void OnPlayUpdate(IEvent* event) {
+    if (CVarGetInteger("gMyModFreeze", 0)) {
+        event->cancelled = true; // freeze the play state
+    }
+}
+
+void MyMod_Register() {
+    REGISTER_LISTENER(PlayUpdateEvent, OnPlayUpdate, EVENT_PRIORITY_HIGH);
+}
+```
+
+---
+
+## Player Update Events
+
+Player update events fire around the per-player update tick and carry a pointer to the `Player` struct being updated.
+
+<ParamField body="player" type="Player*" required>
+  Pointer to the `Player` struct for the player being updated this tick.
+</ParamField>
+
+| Event | When it fires | Cancellable |
+|---|---|---|
+| `PlayerPreUpdateEvent` | Before a player's update runs | Yes |
+| `PlayerPostUpdateEvent` | After a player's update completes | No |
+
+### Example — `PlayerPostUpdateEvent`
+
+```c title="infinite_boost.c"
+#include "port/hooks/list/EngineEvent.h"
+
+void OnPlayerUpdatePost(IEvent* evt) {
+    PlayerPostUpdateEvent* event = (PlayerPostUpdateEvent*)evt;
+
+    if (CVarGetInteger("gInfiniteBoost", 0) == 1) {
+        if (event->player->boostSpeed < 0.0f) {
+            event->player->boostSpeed += 0.5f;
+            if (event->player->boostSpeed > 0.0f) {
+                event->player->boostSpeed = 0.0f;
+            }
+        }
+    }
+}
+
+void MyMod_Register() {
+    REGISTER_LISTENER(PlayerPostUpdateEvent, OnPlayerUpdatePost, EVENT_PRIORITY_NORMAL);
+}
+```
+
+---
+
+## HUD Draw Events
+
+HUD draw events fire immediately before the engine renders each HUD element. Cancelling a HUD event suppresses the default rendering so your listener can draw a replacement.
+
+### Quick Reference
+
+| Event | Element drawn | Extra fields | Cancellable |
+|---|---|---|---|
+| `DrawRadarHUDEvent` | Radar background | — | Yes |
+| `DrawRadarMarkArwingEvent` | Arwing blip on radar | `s32 colorIdx` | Yes |
+| `DrawRadarMarkWolfenEvent` | Wolfen blip on radar | — | Yes |
+| `DrawBoostGaugeHUDEvent` | Boost/brake gauge | — | Yes |
+| `DrawBombCounterHUDEvent` | Bomb count display | — | Yes |
+| `DrawIncomingMsgHUDEvent` | "Incoming" message | — | Yes |
+| `PreSetupRadioMsgEvent` | Radio message setup | `s32* radioRedBox` | No |
+| `DrawGoldRingsHUDEvent` | Gold ring counter | — | Yes |
+| `DrawLivesCounterHUDEvent` | Lives counter | — | Yes |
+| `DrawTrainingRingPassCountHUDEvent` | Training ring count | — | Yes |
+| `DrawEdgeArrowsHUDEvent` | Edge warning arrows | — | Yes |
+| `DrawBossHealthHUDEvent` | Boss health bar | — | Yes |
+| `DrawGlobalHUDPreEvent` | Before all HUD is drawn | — | Yes |
+| `DrawGlobalHUDPostEvent` | After all HUD is drawn | — | No |
+
+### Field Details
+
+#### `DrawRadarMarkArwingEvent`
+
+<ParamField body="colorIdx" type="s32" required>
+  Index into the engine's arwing colour palette array. Modify this value inside a non-cancelling listener to tint the radar blip, or cancel the event and draw your own.
+</ParamField>
+
+#### `PreSetupRadioMsgEvent`
+
+<ParamField body="radioRedBox" type="s32*" required>
+  Pointer to the boolean flag that controls whether the radio message box renders with a red (enemy) border. Write `*ev->radioRedBox = true` to force enemy styling.
+</ParamField>
+
+<Note>
+`PreSetupRadioMsgEvent` uses `CALL_EVENT` in the engine (not `CALL_CANCELLABLE_EVENT`), so setting `cancelled = true` has no effect on engine flow. Use the `radioRedBox` pointer to influence rendering.
+</Note>
+
+---
+
+## Code Examples
+
+### Replace the boost gauge
+
+```c title="custom_boost_gauge.c"
+#include "port/hooks/list/EngineEvent.h"
+
+void OnBoostGaugeDraw(IEvent* event) {
+    if (CVarGetInteger("gMyCustomGauge", 0) == 0) {
+        return;
+    }
+
+    // Suppress default rendering
+    event->cancelled = true;
+
+    // Draw custom gauge
+    RCP_SetupDL(&gMasterDisp, SETUPDL_76_OPTIONAL);
+    My_DrawBoostGauge(gPlayer[0].boostMeter);
+}
+
+void MyMod_Register() {
+    REGISTER_LISTENER(DrawBoostGaugeHUDEvent, OnBoostGaugeDraw, EVENT_PRIORITY_HIGH);
+}
+```
+
+### Colour-code arwing radar blips
+
+```c title="radar_colors.c"
+#include "port/hooks/list/EngineEvent.h"
+
+void OnArwingRadarMark(IEvent* evt) {
+    DrawRadarMarkArwingEvent* event = (DrawRadarMarkArwingEvent*)evt;
+
+    // Force all arwing blips to use colour index 2 (blue)
+    event->colorIdx = 2;
+    // Do NOT cancel — let the engine draw with the modified index
+}
+
+void MyMod_Register() {
+    REGISTER_LISTENER(DrawRadarMarkArwingEvent, OnArwingRadarMark, EVENT_PRIORITY_NORMAL);
+}
+```
+
+### Force enemy radio styling
+
+```c title="enemy_radio.c"
+#include "port/hooks/list/EngineEvent.h"
+
+void OnPreSetupRadioMsg(IEvent* evt) {
+    PreSetupRadioMsgEvent* event = (PreSetupRadioMsgEvent*)evt;
+
+    // Always use the red enemy box
+    *event->radioRedBox = true;
+}
+
+void MyMod_Register() {
+    REGISTER_LISTENER(PreSetupRadioMsgEvent, OnPreSetupRadioMsg, EVENT_PRIORITY_NORMAL);
+}
+```
+
+### Overlay extra HUD elements
+
+```c title="hud_overlay.c"
+#include "port/hooks/list/EngineEvent.h"
+
+void OnGlobalHUDPost(IEvent* event) {
+    // DrawGlobalHUDPostEvent fires after everything else is drawn —
+    // safe to add overlays here without cancelling existing HUD
+    if (CVarGetInteger("gShowSpeedometer", 0)) {
+        My_DrawSpeedometer(gPlayer[0].baseSpeed);
+    }
+}
+
+void MyMod_Register() {
+    REGISTER_LISTENER(DrawGlobalHUDPostEvent, OnGlobalHUDPost, EVENT_PRIORITY_NORMAL);
+}
+```
+
+<Tip>
+Use `DrawGlobalHUDPostEvent` to add supplemental HUD overlays. Use individual element events (e.g. `DrawBoostGaugeHUDEvent`) when you need to replace a specific element. The post-event approach avoids unintended interactions with other mods that target specific elements.
+</Tip>

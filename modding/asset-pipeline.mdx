@@ -1,0 +1,140 @@
+---
+title: "Starship Asset Pipeline: ROM to O2R Archives Explained"
+sidebarTitle: "Asset Pipeline"
+description: "Understand how Starship extracts ROM assets into sf64.o2r and packs port assets into starship.o2r, from CMake targets to runtime loading."
+---
+
+The Starship asset pipeline transforms a raw Star Fox 64 ROM into the two `.o2r` archives the engine loads at runtime. Understanding this pipeline is essential for contributors who need to add new asset definitions, and for modders who want to know how asset paths are structured inside the archives.
+
+## Supported ROMs
+
+Starship only accepts US 1.0 and US 1.1 ROMs for base asset extraction. Both versions are compressed with MIO0 and must first be decompressed before extraction begins.
+
+| Version | Compressed SHA-1 | Decompressed SHA-1 |
+|---|---|---|
+| US 1.0 | `d8b1088520f7c5f81433292a9258c1184afa1457` | `63b69f0ef36306257481afc250f9bc304c7162b2` |
+| US 1.1 | `09f0d105f476b00efa5303a3ebc42e60a7753b7a` | `f7475fb11e7e6830f82883412638e8390791ab87` |
+
+You can verify your ROM's SHA-1 hash using the [ROM Hashing Tool](https://www.romhashing.net/hash/) before attempting extraction.
+
+<Note>
+JP and EU ROMs are supported only for **voice audio replacement** (producing `sf64jp.o2r` / `sf64eu.o2r` in `mods/`). They cannot be used as the base ROM for general asset extraction.
+</Note>
+
+## Pipeline steps
+
+<Steps>
+  <Step title="Provide a US ROM (.z64)">
+    Place your verified US 1.0 or US 1.1 ROM in the project root (the same directory as `CMakeLists.txt`), naming it `baserom.z64`. The file must be in big-endian `.z64` format; convert from `.n64` with a byte-swapper if needed.
+  </Step>
+  <Step title="Run the ExtractAssets CMake target">
+    The `ExtractAssets` target builds the **Torch** extractor tool and then runs it against the ROM:
+
+    ```bash
+    cmake --build build --target ExtractAssets
+    ```
+
+    Internally, CMake executes:
+
+    ```bash
+    torch o2r baserom.z64
+    ```
+
+    Torch reads `config.yml` to locate the asset YAML definitions, decompresses the ROM with the MIO0 method, validates the SHA-1 checksum, and then walks each YAML definition to parse and serialize every asset.
+  </Step>
+  <Step title="Asset YAML definitions are read from yamls/">
+    YAML files under `yamls/us/rev0/` (US 1.0) or `yamls/us/rev1/` (US 1.1) describe every asset segment: its name, type, and byte offset inside the ROM. The top-level files (`assets.yaml`, `main.yaml`, `overlays.yaml`, `header.yaml`) compose the full asset map.
+
+    Example entry pattern:
+
+    ```yaml
+    - name: ast_andross
+      type: AnimData
+      start: 0x1A4000
+    ```
+  </Step>
+  <Step title="Torch produces sf64.o2r in the project root">
+    After processing all YAML definitions, Torch writes `sf64.o2r` to the project root. The archive contains every serialized asset keyed by its internal path (e.g. `sf64/assets/ast_andross`). CMake then copies the file into the build directory.
+  </Step>
+  <Step title="Run the GeneratePortO2R CMake target">
+    Port-specific assets (UI widgets, enhancement textures, etc.) live under `port/` in the source tree. The `GeneratePortO2R` target packs them:
+
+    ```bash
+    cmake --build build --target GeneratePortO2R
+    ```
+
+    CMake runs:
+
+    ```bash
+    torch pack port starship.o2r o2r
+    ```
+
+    This produces `starship.o2r` in the project root and copies it to the build directory.
+  </Step>
+  <Step title="Both archives are loaded at runtime">
+    When `starship` launches, `GameEngine` constructs a list of archive paths and hands them to libultraship's resource manager in load order: `sf64.o2r` first, then `starship.o2r`, then every file found recursively in `mods/`.
+  </Step>
+</Steps>
+
+## config.yml structure
+
+`config.yml` maps ROM SHA-1 hashes to extraction configuration. The extractor reads this file to know which YAML path to use, which microcode variant (`F3DEX`) to target, and where to write output files.
+
+```yaml
+# US 1.1 — compressed ROM entry
+09f0d105f476b00efa5303a3ebc42e60a7753b7a:
+  name: Star Fox 64 (U) (V1.1) (Compressed)
+  preprocess:
+    decompress_mio0:
+      method: mio0-comptool
+      type: decompress
+      target: f7475fb11e7e6830f82883412638e8390791ab87
+      restart: true
+
+# US 1.1 — decompressed ROM entry (target of the above)
+f7475fb11e7e6830f82883412638e8390791ab87:
+  name: Star Fox 64 (U) (V1.1)
+  path: assets/yaml/us/rev1
+  config:
+    gbi: F3DEX
+    sort: OFFSET
+    logging: INFO
+    output:
+      binary: sf64.o2r
+      code: src/assets
+      headers: include/assets
+      modding: src/assets
+```
+
+Each compressed entry has a `preprocess` block that decompresses the ROM and restarts the hash lookup against the decompressed target. The decompressed entry carries the real extraction config.
+
+| Field | Description |
+|---|---|
+| `path` | Directory containing YAML asset definitions |
+| `gbi` | Graphics Binary Interface variant (`F3DEX`) |
+| `sort` | Asset sort strategy (`OFFSET` = ROM byte order) |
+| `output.binary` | Output archive filename (`sf64.o2r`) |
+| `output.code` | Directory for generated C source stubs |
+| `output.headers` | Directory for generated C header files |
+
+## Runtime asset loading macros
+
+The engine exposes two C macros for fetching asset data by path:
+
+```c
+// LOAD_ASSET: falls back to the raw pointer if the path is not an archive path
+#define LOAD_ASSET(path) \
+    (path == NULL ? NULL : \
+        (GameEngine_OTRSigCheck((const char*) path) \
+            ? ResourceGetDataByName((const char*) path) \
+            : path))
+
+// LOAD_ASSET_RAW: always retrieves from the resource manager (no fallback)
+#define LOAD_ASSET_RAW(path) ResourceGetDataByName((const char*) path)
+```
+
+`GameEngine_OTRSigCheck` inspects the first seven bytes of the string for the sentinel `__OTR__`. Archive paths injected by the resource system carry this prefix; raw file-system paths do not. This allows the same game code to work with both archived and non-archived asset sources.
+
+<Tip>
+When writing new game code that references assets, prefer `LOAD_ASSET` over direct pointer dereference. It keeps the code compatible with both archived and raw asset modes without branching logic in the caller.
+</Tip>
